@@ -1,33 +1,28 @@
-import {NextResponse} from "next/server";
-import {GenerateEmailTemplateAIModel} from "@/config/AiModel";
+import { NextResponse } from "next/server";
+import { HttpError, withUser } from "@/lib/auth";
+import { rateLimit } from "@/lib/rateLimit";
+import { getGeminiKey } from "@/lib/userCredentials";
+import { generateText, parseJsonLoose } from "@/lib/gemini";
 
-export async function POST(req) {
-    const {prompt} = await req.json();
+export const maxDuration = 60;
+
+export const POST = withUser(async (req, user) => {
+    const { prompt } = await req.json();
+    if (!prompt || typeof prompt !== "string") throw new HttpError(400, "Missing prompt");
+    if (prompt.length > 20000) throw new HttpError(413, "Prompt is too long");
+
+    await rateLimit(user.id, "ai");
+    const apiKey = await getGeminiKey(user.id);
+    const text = await generateText(prompt, { apiKey, json: true, temperature: 0.7, maxOutputTokens: 8192 });
+
     try {
-        const result = await GenerateEmailTemplateAIModel.sendMessage(prompt);
-
-        const aiResponsetext = result.response.text();
-        console.log(aiResponsetext);
-
-        let jsonResponse;
+        return NextResponse.json(JSON.parse(text));
+    } catch {
         try {
-            jsonResponse = JSON.parse(aiResponsetext);
-        } catch (parseError) {
-            throw new Error(`Invalid JSON response: ${aiResponsetext}`);
+            const isArray = text.indexOf("[") !== -1 && (text.indexOf("{") === -1 || text.indexOf("[") < text.indexOf("{"));
+            return NextResponse.json(parseJsonLoose(text, isArray ? "array" : "object"));
+        } catch {
+            throw new HttpError(502, "The AI returned an invalid template. Please try again.");
         }
-
-        // save to DB
-        return new Response(JSON.stringify(jsonResponse), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-        });
-    } catch (e) {
-        console.error("API Error:", e.message, e.stack);
-        return new Response(
-            JSON.stringify({
-                error: e.message || "Failed to generate email template",
-            }),
-            { status: 500, headers: { "Content-Type": "application/json" } }
-        );
     }
-}
+});
