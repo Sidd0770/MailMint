@@ -11,7 +11,7 @@ export const maxDuration = 30;
 // PUT { type: "gemini", apiKey }  |  { type: "gmail", address, appPassword }
 // Each credential is verified BEFORE it's stored, then encrypted with AES-256-GCM.
 export const PUT = withUser(async (req, user) => {
-    await rateLimit(user.id, "upload");
+    await rateLimit(user.id, "settings");
     const body = await req.json();
 
     if (body.type === "gemini") {
