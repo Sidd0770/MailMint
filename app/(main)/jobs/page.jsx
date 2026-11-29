@@ -33,6 +33,37 @@ import { useMe } from "@/app/provider";
 import { apiFetch } from "@/lib/api";
 
 const PAGE_SIZE = 20;
+
+// ── Per-resume score cache (localStorage) ──────────────────────────────────
+const SCORE_CACHE_KEY = "mailmint_job_scores_v1";
+const SCORE_CACHE_MAX = 1500;
+
+function resumeHash(text) {
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+}
+
+function readScoreCache(resumeText) {
+    try {
+        const all = JSON.parse(localStorage.getItem(SCORE_CACHE_KEY) || "{}");
+        return all.resume === resumeHash(resumeText) ? all.scores || {} : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeScoreCache(resumeText, scoredJobs) {
+    try {
+        const hash = resumeHash(resumeText);
+        const all = JSON.parse(localStorage.getItem(SCORE_CACHE_KEY) || "{}");
+        const scores = all.resume === hash ? all.scores || {} : {}; // new resume → start fresh
+        for (const j of scoredJobs) if (j.score != null) scores[j.id] = { score: j.score, reason: j.reason };
+        const ids = Object.keys(scores);
+        for (const id of ids.slice(0, Math.max(0, ids.length - SCORE_CACHE_MAX))) delete scores[id];
+        localStorage.setItem(SCORE_CACHE_KEY, JSON.stringify({ resume: hash, scores }));
+    } catch {}
+}
 const REGION_STORAGE_KEY = "mailmint_job_region";
 const REGION_OPTIONS = [
     { value: "india", label: "India + global remote", hint: "On-site/hybrid in India, plus remote roles open worldwide", icon: MapPin },
@@ -198,33 +229,52 @@ export default function JobsPage() {
     };
 
     // ── Match jobs against resume using Gemini ────────────────────────────────
+    // Scores are cached per resume in localStorage, so a job is only ever sent to
+    // Gemini once per resume. That matters: free keys get ~20 requests/day/model.
     const matchJobs = async (jobList, textToMatch) => {
+        const text = (textToMatch || resumeText).substring(0, 3200);
+        const cache = readScoreCache(text);
+        const cached = jobList.filter((j) => cache[j.id]).map((j) => ({ ...j, ...cache[j.id] }));
+        const toScore = jobList.filter((j) => !cache[j.id]);
+
+        const applyScores = (scored) => {
+            const byId = new Map(scored.map((j) => [j.id, j]));
+            setJobs((prev) =>
+                [...prev.map((j) => byId.get(j.id) || j)].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
+            );
+            setMatched(true);
+        };
+
+        if (toScore.length === 0) {
+            applyScores(cached);
+            return;
+        }
+
         setMatchingJobs(true);
         try {
             const res = await fetch("/api/match-jobs", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    resumeText: (textToMatch || resumeText).substring(0, 3200),
-                    jobs: jobList,
-                }),
+                body: JSON.stringify({ resumeText: text, jobs: toScore }),
             });
-
             const data = await res.json();
             if (!res.ok || !data.success) throw new Error(data.error || "Matching failed");
 
-            // Ranked jobs first; keep any that weren't sent for scoring (e.g. applied ones).
-            const scoredIds = new Set(data.scoredJobs.map((j) => j.id));
-            setJobs((prev) => [...data.scoredJobs, ...prev.filter((j) => !scoredIds.has(j.id))]);
             if (data.needsKey) {
+                if (cached.length) applyScores(cached);
                 notify("Add your Gemini API key in Settings to AI-rank jobs against your resume", "info");
-            } else {
-                setMatched(true);
-                notify(`AI ranked ${data.scoredJobs.length} jobs against your resume`, "success");
+                return;
             }
+            writeScoreCache(text, data.scoredJobs);
+            applyScores([...cached, ...data.scoredJobs]);
+            notify(
+                `AI ranked ${data.scoredJobs.filter((j) => j.score != null).length} new jobs${cached.length ? ` (${cached.length} from cache)` : ""}`,
+                "success"
+            );
         } catch (err) {
-            console.warn("Matching fallback:", err.message);
-            notify("AI ranking failed — showing unranked results", "error");
+            console.warn("Matching failed:", err.message);
+            if (cached.length) applyScores(cached);
+            notify(`AI ranking failed: ${err.message}`, "error");
         } finally {
             setMatchingJobs(false);
         }
