@@ -6,12 +6,14 @@ import { generateText, parseJsonLoose } from "@/lib/gemini";
 
 export const maxDuration = 60;
 
-const BATCH_SIZE = 25;
-const MAX_JOBS = 150;
+// 50 jobs per Gemini request: a full ranking costs 2 requests, not 6
+// (free-tier keys get ~20 requests per model per day).
+const BATCH_SIZE = 50;
+const MAX_JOBS = 100;
 
 function buildPrompt(resumeText, batch) {
     const jobsSummary = batch
-        .map((j, i) => `JOB_${i}: [${j.title}] at [${j.company}] — ${(j.description || "").substring(0, 400)}`)
+        .map((j, i) => `JOB_${i}: [${j.title}] at [${j.company}] — ${(j.description || "").substring(0, 250)}`)
         .join("\n\n");
 
     return `You are a career advisor helping a student match job listings to their resume.
@@ -37,7 +39,7 @@ Return ONLY a valid JSON array with one entry per job, no markdown, no commentar
 }
 
 async function scoreBatch(apiKey, resumeText, batch) {
-    const text = await generateText(buildPrompt(resumeText, batch), { apiKey, json: true, temperature: 0.2, maxOutputTokens: 4096 });
+    const text = await generateText(buildPrompt(resumeText, batch), { apiKey, json: true, temperature: 0.2, maxOutputTokens: 8192 });
     const scores = parseJsonLoose(text, "array");
     const byIndex = new Map();
     for (const s of scores) {
