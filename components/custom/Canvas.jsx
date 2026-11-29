@@ -62,7 +62,6 @@ export const Canvas = React.memo(function Canvas({ viewHtmlCode, closeDialog }) 
 
     return (
         <>
-
             <div className={"mt-20 flex justify-center "}>
                 <div
                     className={`bg-white p-6 w-full 

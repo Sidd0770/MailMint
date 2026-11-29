@@ -1,15 +1,12 @@
 "use client";
-import React, {useContext, useEffect, useState} from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { CodeSquare, Code, Monitor, Smartphone, Sun, Moon } from "lucide-react";
-import {useEmailTemplate, useScreenSize, useTheme} from "@/app/provider";
+import { Code, Monitor, Smartphone, Sun, Moon, LoaderCircle, Save } from "lucide-react";
+import { useEmailTemplate, useScreenSize, useTheme } from "@/app/provider";
 import Link from "next/link";
-import {useMutation} from "convex/react";
-import {UpdateTemplateDesign} from "@/convex/emailTemplate";
-import {api} from "@/convex/_generated/api";
+import { apiFetch } from "@/lib/api";
 import {useParams} from "next/navigation";
-import {EmailTemplateContext} from "@/context/EmailTemplateContext";
 import SendEmail from "@/components/custom/SendEmail";
 import { notify } from "@/lib/notify";
 
@@ -18,15 +15,19 @@ export const EditorHeader = ({ viewHtmlCode }) => {
     const {templateId} = useParams();
     const {emailTemplate, setEmailTemplate} = useEmailTemplate();
     const { theme, setTheme } = useTheme();
-    const UpdateTemplate = useMutation(api.emailTemplate.UpdateTemplateDesign);
-
+    const [saving, setSaving] = useState(false);
 
     const onSaveTemplate = async () => {
-        await UpdateTemplate({
-            tid: templateId,
-            design: emailTemplate,
-        });
-        notify("Template saved");
+        setSaving(true);
+        try {
+            await apiFetch(`/api/templates/${encodeURIComponent(templateId)}`, { method: "PUT", body: { design: emailTemplate } });
+            notify("Template saved", "success");
+        } catch (e) {
+            console.error("Save failed:", e);
+            notify("Couldn't save template", "error");
+        } finally {
+            setSaving(false);
+        }
     };
 
 
@@ -97,7 +98,10 @@ export const EditorHeader = ({ viewHtmlCode }) => {
                 <div>
                     <SendEmail/>
                 </div>
-                <Button onClick={onSaveTemplate} >Save template</Button>
+                <Button onClick={onSaveTemplate} disabled={saving} className="gap-2">
+                    {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Save
+                </Button>
             </div>
         </div>
     );
