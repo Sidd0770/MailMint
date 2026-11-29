@@ -1,93 +1,88 @@
-import React, {useContext, useEffect, useState} from "react";
+"use client";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import {useConvex} from "convex/react";
-import {useUserDetail} from "@/app/provider";
-import {api} from "@/convex/_generated/api";
-import * as convex from "@/convex/_generated/server";
-import {GetAllUserTemplate, DeleteTemplate} from "@/convex/emailTemplate";
-import {LoaderCircle} from "lucide-react";
-import {Trash} from "lucide-react";
+import { LoaderCircle, Trash2, Pencil, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/notify";
 
 function EmailTemplateList() {
-    const [emailList, setEmailList] = useState([]);
-
-    const Convex = useConvex();
-    const {userDetail, setUserDetail} = useUserDetail();
-    const [loading, setLoading] = useState(false);
-    
+    const [templates, setTemplates] = useState(undefined);
+    const [confirmingId, setConfirmingId] = useState(null);
 
     useEffect(() => {
-        userDetail && GetTemplateList();
-    }, [userDetail]);
-
-
-    const GetTemplateList = async () => {
-        if (!userDetail?.email) {
-            return;
-        }
-        setLoading(true); // ✅ Start loading
-        try {
-            const result = await Convex.query(api.emailTemplate.GetAllUserTemplate, {
-                email: userDetail.email,
+        apiFetch("/api/templates")
+            .then((d) => setTemplates(d.templates))
+            .catch((e) => {
+                notify(e.message, "error");
+                setTemplates([]);
             });
-            setEmailList(result);
-        } catch (error) {
-            console.error("Error fetching templates:", error);
-        }
-        setLoading(false); // ✅ Stop loading
-    };
+    }, []);
 
-    // <LoaderCircle className={'animate-spin'}/></span>
-
-    const handleDelete = async (templateId) => {
-        if (!confirm("Are you sure you want to delete this template?")) return; // ✅ Confirmation prompt
+    const handleDelete = async (tid) => {
+        if (confirmingId !== tid) return setConfirmingId(tid);
         try {
-            await Convex.mutation(api.emailTemplate.DeleteTemplate,
-                { tid: templateId }
-            ); // ✅ Call delete API
-            setEmailList((prevList) => prevList.filter((item) => item.tid !== templateId)); // ✅ Remove from UI
+            await apiFetch(`/api/templates/${encodeURIComponent(tid)}`, { method: "DELETE" });
+            setTemplates((list) => list.filter((t) => t.tid !== tid));
+            notify("Template deleted", "success");
         } catch (error) {
-            console.error("Error deleting template:", error);
+            notify(error.message || "Couldn't delete template", "error");
+        } finally {
+            setConfirmingId(null);
         }
     };
 
     return (
-        <div>
-            <h2 className="font-bold text-xl text-primary mt-6">Workspace</h2>
+        <section className="mt-10">
+            <h2 className="font-semibold text-lg mb-4">Your templates</h2>
 
-            {loading ? (
-                <div className="flex justify-center items-center mt-7">
-                    <LoaderCircle className="animate-spin h-10 w-10 text-gray-500" />
+            {templates === undefined ? (
+                <div className="flex justify-center py-16">
+                    <LoaderCircle className="animate-spin h-8 w-8 text-muted-foreground" />
                 </div>
-            ) : emailList.length === 0 ? (
-                <div className="flex justify-center mt-7 flex-col items-center">
-                    <Image src="/landing.png" alt="No Templates" height={250} width={250} />
+            ) : templates.length === 0 ? (
+                <div className="flex flex-col items-center py-12 border border-dashed rounded-2xl">
+                    <Image src="/landing.png" alt="" height={200} width={200} className="opacity-90" />
+                    <p className="text-muted-foreground mt-4">No templates yet.</p>
                     <Link href="/dashboard/create">
-                        <Button className="mt-7">+ Create New</Button>
+                        <Button className="mt-4 gap-2">
+                            <Plus className="h-4 w-4" /> Create your first template
+                        </Button>
                     </Link>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {emailList.map((item, index) => (
-                        <div key={index} className="p-2 rounded-lg shadow-md p-5 border relative">
-                            <button
-                                onClick={() => handleDelete(item.tid)}
-                                className="absolute top-2 right-2 text-red-500 hover:text-red-700"
-                            >
-                                <Trash size={20} />
-                            </button>
-                            <Image src="/emailbox.png" className="mt-2" width={200} height={200} alt="Email" />
-                            <h2>{item?.description}</h2>
-                            <Link href={`/editor/${item?.tid}`}>
-                                <Button className="mt-2 w-full">View/Edit</Button>
-                            </Link>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {templates.map((item) => (
+                        <div key={item.tid} className="group rounded-2xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col">
+                            <div className="rounded-xl bg-muted/60 flex items-center justify-center py-6">
+                                <Image src="/emailbox.png" width={120} height={120} alt="" />
+                            </div>
+                            <p className="mt-4 font-medium line-clamp-2 min-h-[3rem]" title={item?.description}>
+                                {item?.description || "Untitled template"}
+                            </p>
+                            <div className="mt-4 flex gap-2">
+                                <Link href={`/editor/${item.tid}`} className="flex-1">
+                                    <Button className="w-full gap-2">
+                                        <Pencil className="h-4 w-4" /> Open
+                                    </Button>
+                                </Link>
+                                <Button
+                                    variant={confirmingId === item.tid ? "destructive" : "outline"}
+                                    onClick={() => handleDelete(item.tid)}
+                                    onBlur={() => setConfirmingId(null)}
+                                    aria-label="Delete template"
+                                    title={confirmingId === item.tid ? "Click again to confirm" : "Delete"}
+                                >
+                                    {confirmingId === item.tid ? "Confirm" : <Trash2 className="h-4 w-4" />}
+                                </Button>
+                            </div>
                         </div>
                     ))}
                 </div>
             )}
-        </div>
+        </section>
     );
 }
+
 export default EmailTemplateList;

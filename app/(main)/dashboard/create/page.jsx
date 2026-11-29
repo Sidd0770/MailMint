@@ -1,88 +1,65 @@
 "use client";
-import React, {useState} from "react";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Sparkles, LoaderCircle, LayoutTemplate } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {Sparkles, LoaderCircle} from "lucide-react";
-import {AIinputBox} from "@/components/custom/AIinputBox";
-import {Button} from "@/components/ui/button";
-import {useMutation} from "convex/react";
-import {api} from "@/convex/_generated/api";
-import {v4 as uuidv4} from "uuid";
-import {useRouter} from "next/navigation";
-import {useUserDetail, useEmailTemplate} from "@/app/provider";
+import { AIinputBox } from "@/components/custom/AIinputBox";
+import { Button } from "@/components/ui/button";
+import { useEmailTemplate } from "@/app/provider";
+import { notify } from "@/lib/notify";
+import { apiFetch } from "@/lib/api";
 
 export default function Create() {
-    const [scratchClicked, setScratchClicked] = useState(false);
     const [loading, setLoading] = useState(false);
     const router = useRouter();
-    const saveTemplate = useMutation(api.emailTemplate.SaveTemplate);
-    const {userDetail} = useUserDetail();
-    const {setEmailTemplate} = useEmailTemplate();
+    const { setEmailTemplate } = useEmailTemplate();
 
     const handleStartNow = async () => {
-        if(!userDetail?.email) return;
-        const tid = uuidv4();
         setLoading(true);
         try {
-            await saveTemplate({
-                tid: tid,
-                design: [],
-                email: userDetail.email,
-                description: "Blank Template",
-            });
+            const { tid } = await apiFetch("/api/templates", { method: "POST", body: { design: [], description: "Blank template" } });
             setEmailTemplate([]);
-            router.push('/editor/' + tid);
+            router.push("/editor/" + tid);
         } catch (e) {
-            console.error('Error creating template from scratch', e);
+            console.error("Error creating blank template", e);
+            notify("Couldn't create template", "error");
             setLoading(false);
         }
     };
 
     return (
-        <div className={'px-10 md:px-28 lg:px-64 xl:px-72 mt-20 '}>
-            <div className={'flex flex-col items-center '}>
-                <h2 className={'font-bold text-3xl text-primary           '}>
-                    Create New Email Template
-                </h2>
-                <p className={'text-lg text-gray-400        '}>
-                    design with help of AI
-                </p>
+        <main className="mx-auto max-w-2xl px-4 sm:px-6 pt-12 pb-24">
+            <div className="text-center">
+                <h1 className="font-bold text-3xl tracking-tight">Create a new email template</h1>
+                <p className="text-muted-foreground mt-2">Describe it and let AI draft it, or start from a blank canvas.</p>
+            </div>
 
-                <Tabs
-                    defaultValue="AI"
-                    className="w-[500px]  mt-10   "
-                    onValueChange={(val) => {
-                        if (val === "Scratch") setScratchClicked(true);
-                    }}
-                >
-                    <TabsList>
-                        <TabsTrigger value="AI">Create with AI  <Sparkles className={'h-5 w-4 ml-2'}/> </TabsTrigger>
-                        <TabsTrigger value="Scratch">Start from Scratch</TabsTrigger>
+            {(
+                <Tabs defaultValue="AI" className="w-full mt-10">
+                    <TabsList className="grid grid-cols-2 w-full">
+                        <TabsTrigger value="AI" className="gap-2">
+                            <Sparkles className="h-4 w-4" /> Create with AI
+                        </TabsTrigger>
+                        <TabsTrigger value="Scratch" className="gap-2">
+                            <LayoutTemplate className="h-4 w-4" /> Start from scratch
+                        </TabsTrigger>
                     </TabsList>
                     <TabsContent value="AI">
-                        <AIinputBox/>
+                        <AIinputBox />
                     </TabsContent>
                     <TabsContent value="Scratch">
-                        <div className={' ml-16 mt-10'}>
-                            {scratchClicked ? (
-                                <Button onClick={handleStartNow} disabled={loading}>
-                                    {loading ? (
-                                        <span className={'scale-125 flex'}>
-                                            <LoaderCircle className={'animate-spin'} />
-                                        </span>
-                                    ) : (
-                                        'Start Now'
-                                    )}
-                                </Button>
-                            ) : (
-                                "Coming soon"
-                            )}
+                        <div className="mt-5 rounded-2xl border p-8 text-center">
+                            <p className="text-muted-foreground">
+                                Open the drag-and-drop editor with an empty layout.
+                            </p>
+                            <Button onClick={handleStartNow} disabled={loading} className="mt-5 gap-2">
+                                {loading && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                                Open blank editor
+                            </Button>
                         </div>
                     </TabsContent>
                 </Tabs>
-
-
-
-            </div>
-        </div>
+            )}
+        </main>
     );
 }

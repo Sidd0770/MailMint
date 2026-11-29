@@ -1,31 +1,56 @@
-import { mutation } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { assertServer, serverArgs, userArgs } from "./lib/server";
 
-export const CreateUser = mutation({
+// Called by NextAuth on every Google sign-in. Matches by Google account id
+// first, then by email (to adopt users created before multi-user support).
+export const upsertFromOAuth = mutation({
     args: {
-        name: v.string(),
+        ...serverArgs,
+        googleSub: v.string(),
         email: v.string(),
+        name: v.string(),
         picture: v.string(),
     },
-    handler: async (ctx, args) => {
-        // Check if user already exists
-        const user = await ctx.db
-            .query("users")
-            .filter((q) => q.eq(q.field("email"), args.email))
-            .collect();
+    handler: async (ctx, { secret, googleSub, email, name, picture }) => {
+        assertServer(secret);
+        const now = Date.now();
+        const existing =
+            (await ctx.db.query("users").withIndex("by_googleSub", (q) => q.eq("googleSub", googleSub)).first()) ||
+            (await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", email)).first());
 
-        // If user does not exist, insert new user
-        if (!user.length) {
-            const result = await ctx.db.insert("users", {
-                email: args.email,
-                picture: args.picture,
-                name: args.name,
-                credits: 3,
-            });
-
-            return result; // Ensure newly created user is returned
+        if (existing) {
+            await ctx.db.patch(existing._id, { googleSub, email, name, picture, lastLoginAt: now });
+            return existing._id;
         }
+        return await ctx.db.insert("users", { googleSub, email, name, picture, createdAt: now, lastLoginAt: now });
+    },
+});
 
-        return user[0]; // Return existing user
+// Profile + what the user has configured. Never returns secrets, only hints.
+export const getMe = query({
+    args: userArgs,
+    handler: async (ctx, { secret, userId }) => {
+        assertServer(secret);
+        const user = await ctx.db.get(userId);
+        if (!user) return null;
+        const creds = await ctx.db.query("credentials").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+        const resume = await ctx.db.query("resumes").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+        return {
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            picture: user.picture,
+            credentials: {
+                gemini: Boolean(creds?.geminiKey),
+                geminiKeyHint: creds?.geminiKeyHint || null,
+                gmail: Boolean(creds?.gmailAddress && creds?.gmailAppPassword),
+                gmailAddress: creds?.gmailAddress || null,
+                updatedAt: creds?.updatedAt || null,
+            },
+            resume: resume
+                ? { fileName: resume.fileName, pages: resume.pages, text: resume.text, uploadedAt: resume.uploadedAt }
+                : null,
+        };
     },
 });

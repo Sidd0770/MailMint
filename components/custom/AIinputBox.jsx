@@ -1,93 +1,70 @@
 "use client";
-import React, {useState} from 'react'
-import {Textarea} from "@/components/ui/textarea";
-import {Button} from "@/components/ui/button";
+import React, { useState } from "react";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import Prompt from "@/Data/Prompt";
-import axios from "axios";
-import {useMutation} from "convex/react";
-import {api} from "@/convex/_generated/api";
-import {v4 as uuidv4} from "uuid";
-import {useEmailTemplate, useUserDetail} from "@/app/provider";
-import {LoaderCircle} from "lucide-react";
+import Link from "next/link";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import { notify } from "@/lib/notify";
-import {useRouter} from "next/navigation";
-import {SaveTemplate} from "@/convex/emailTemplate";
+import { useRouter } from "next/navigation";
+import { apiFetch, needsSetup } from "@/lib/api";
 
 export function AIinputBox() {
-    const [userInput, setUserInput] = useState('');
+    const [userInput, setUserInput] = useState("");
     const [loading, setLoading] = useState(false);
-    const SaveTemplatee = useMutation(api.emailTemplate.SaveTemplate);
-    const {userDetail} = useUserDetail();
-    const {emailTemplate, setEmailTemplate} = useEmailTemplate();
-    const tid = uuidv4()
-    const [generatedTemplate, setGeneratedTemplate] = useState(null);
+    const [setupNeeded, setSetupNeeded] = useState(false);
     const router = useRouter();
 
-    const Ongenerate = async () => {
-
-        if (!userDetail?.email) {
-            console.error("User email not available");
-            return;
-        }
-
-        const PROMPT = Prompt.EMAIL_PROMPT+"\n-"+userInput;
+    const onGenerate = async () => {
         setLoading(true);
-        setGeneratedTemplate(null);
-
+        setSetupNeeded(false);
         try {
-            const result = await axios.post('/api/ai-email-generator', {
-                prompt: PROMPT,
-            })
-
-            console.log("AI Response:", result.data); // Debugging
-            setGeneratedTemplate(result.data);
-
-            const respo = await SaveTemplatee({
-                tid: tid,
-                design: result.data || "Error generating response",
-                email: userDetail?.email,
-                description: userInput,
-            }, { optimisticUpdate: false });
-
-            if (!respo) {
-                throw new Error("Failed to save template");
-            }
-
-            // console.log('this is respo in ai input box', result.data?.response);
-            // console.log('pared data in ai input box', JSON.parse(result.data?.response))
-            // console.log('emailTemplate', emailTemplate);
-            // Major Change
-            // setEmailTemplate(JSON.parse(result.data?.response));
-            // await router.push('/editor/'+tid);
-            console.log("Saved Template ID:", respo);
-            notify("Template generated successfully!");
-            router.push('/editor/' + tid);
-
-
-        }catch (e){
-            console.log(e);
-            const errorMessage = e?.response?.data?.error
-                || e?.message
-                || "Failed to generate or save template";
-
-            console.error("Error Details:", errorMessage);
-            notify(errorMessage);
-            setGeneratedTemplate({ error: errorMessage });
-        } finally {
+            const design = await fetch("/api/ai-email-generator", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ prompt: `${Prompt.EMAIL_PROMPT}\n-${userInput}` }),
+            }).then(async (r) => {
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) throw Object.assign(new Error(data.error || "Generation failed"), { code: data.code });
+                return data;
+            });
+            const { tid } = await apiFetch("/api/templates", { method: "POST", body: { design, description: userInput } });
+            notify("Template generated", "success");
+            router.push("/editor/" + tid);
+        } catch (e) {
+            if (needsSetup(e)) setSetupNeeded(true);
+            notify(e.message || "Failed to generate template", "error");
             setLoading(false);
         }
-
-    }
+    };
 
     return (
-        <div className={'mt-5 flex flex-col gap-3  '}>
-            <p className={'ml-2 mb-1'}> Provide detail for the template</p>
-            <Textarea value={userInput} onChange = {(e) => setUserInput(e.target.value)} placeholder="Enter detail for the template" rows="5" className={'text-xl'}  />
-            <Button
-                className={'w-1/5 transition-all hover:scale-105'}
-                disabled={(userInput?.length <= 10 || loading)}
-                onClick={Ongenerate}
-            > {loading === true ? <span className={'scale-125 flex'}><LoaderCircle className={'animate-spin'}/></span>  : 'Generate'} </Button>
+        <div className="mt-5 flex flex-col gap-3">
+            <label htmlFor="template-prompt" className="text-sm font-medium">
+                Describe the email you want
+            </label>
+            <Textarea
+                id="template-prompt"
+                value={userInput}
+                onChange={(e) => setUserInput(e.target.value)}
+                placeholder="e.g. A product launch email for a note-taking app with a hero image, three feature highlights and a sign-up button"
+                rows={5}
+                className="text-base"
+            />
+            {setupNeeded && (
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                    Add your Gemini API key in <Link href="/settings" className="underline">Settings</Link> to generate templates.
+                </p>
+            )}
+            <div className="flex items-center justify-between">
+                <p className="text-xs text-muted-foreground">
+                    {userInput.trim().length < 10 ? "At least 10 characters" : `${userInput.length} characters`}
+                </p>
+                <Button disabled={userInput.trim().length < 10 || loading} onClick={onGenerate} className="gap-2">
+                    {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    {loading ? "Generating…" : "Generate"}
+                </Button>
+            </div>
         </div>
-    )
+    );
 }

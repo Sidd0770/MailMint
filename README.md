@@ -18,13 +18,39 @@ MailMint is a modern, AI-powered email template builder and management platform.
 - **Modern UI/UX**: Built with Next.js, Tailwind CSS, and a suite of custom React components.
 - **Accessible \& Performant**: Designed for speed, accessibility, and ease of use.
 
+- **Job Matcher**: Live roles from Greenhouse, Lever, Ashby, SmartRecruiters, Remotive and Arbeitnow (plus JSearch with a RapidAPI key), ranked against your resume by Gemini.
+- **Outreach**: AI-personalised emails per recruiter from a job description, or one boilerplate intro sent to many, paced minutes apart with your resume attached.
+- **Application Tracker**: Every sent email and every "Mark applied" job is logged to your account; manage status and export to CSV/Excel.
+- **Multi-user**: Google sign-in; each user brings their own Gemini key and Gmail App Password, stored encrypted and reused on every sign-in.
+
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the architecture, request flows and security model.
+
+---
+
+## 🚀 Deploying (Vercel + Convex)
+
+1. **Google OAuth client.** In Google Cloud Console → *APIs & Services → Credentials*, create an *OAuth client ID* (Web).
+   Add the authorized redirect URIs `http://localhost:3000/api/auth/callback/google` and
+   `https://<your-domain>/api/auth/callback/google`. Copy the ID and secret into `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+   On the *OAuth consent screen*, publish the app (or add testers) so other people can sign in.
+2. **Secrets.** Fill `.env.local` from [`.env.example`](./.env.example) (`NEXTAUTH_SECRET`, `CONVEX_SERVER_SECRET`,
+   `CREDENTIALS_ENCRYPTION_KEY`; generator commands are in the file).
+3. **Convex.** `npm run convex:dev` once to push the schema and functions, then `npm run convex:sync-env` to copy the
+   two shared secrets to Convex. For production: `npx convex deploy`, then `npm run convex:sync-env -- --prod`.
+4. **Vercel.** Import the repo and add every variable from `.env.example` (with `NEXTAUTH_URL` = your domain and
+   `CONVEX_URL` = the production Convex URL). Optional: set the build command to `npx convex deploy --cmd "npm run build"`
+   with `CONVEX_DEPLOY_KEY` so Convex deploys together with the app.
+5. **Users** sign in, open **Settings**, and add their Gemini key, Gmail App Password and resume once.
+
+> ⚠️ Back up `CREDENTIALS_ENCRYPTION_KEY`. If it changes or is lost, every saved key and App Password must be re-entered.
+
 ---
 
 ## 🛠️ Tech Stack
 
-- **Frontend**: Next.js 14, React 18, Tailwind CSS, Lucide React Icons
+- **Frontend**: Next.js 15, React 18, Tailwind CSS, Lucide React Icons
 - **Backend**: Next.js API Routes, [Convex](https://convex.dev/) (serverless database \& functions)
-- **AI Integration**: Gemini 2.0 Pro (Google Generative AI)
+- **AI Integration**: Google Gemini (model set via `GEMINI_MODEL`)
 - **Authentication**: Google OAuth 2.0
 - **Email Delivery**: Nodemailer + Gmail SMTP
 - **State Management**: React Context API

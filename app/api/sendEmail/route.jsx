@@ -1,44 +1,45 @@
-import nodemailer from "nodemailer";
 import { NextResponse } from "next/server";
+import { HttpError, withUser } from "@/lib/auth";
+import { rateLimit } from "@/lib/rateLimit";
+import { getUserMailer } from "@/lib/userCredentials";
+import { htmlToPlainText, isValidEmail } from "@/lib/email";
 
-export async function POST(req) {
-    try {
-        const { emails, subject, message } = await req.json();
+export const maxDuration = 60;
 
-        if (!emails || !Array.isArray(emails) || emails.length === 0) {
-            return NextResponse.json({ success: false, error: "Invalid email list" }, { status: 400 });
+const MAX_RECIPIENTS = 20;
+
+// Sends an editor-built template from the signed-in user's own Gmail.
+// Each recipient gets their own copy so nobody sees the other addresses.
+export const POST = withUser(async (req, user) => {
+    const { emails, subject, message } = await req.json();
+
+    const recipients = [...new Set((Array.isArray(emails) ? emails : []).map((e) => String(e).trim()).filter(Boolean))];
+    const invalid = recipients.filter((e) => !isValidEmail(e));
+    if (recipients.length === 0) throw new HttpError(400, "Add at least one recipient.");
+    if (invalid.length) throw new HttpError(400, `Invalid address: ${invalid.join(", ")}`);
+    if (recipients.length > MAX_RECIPIENTS) throw new HttpError(400, `Max ${MAX_RECIPIENTS} recipients per send.`);
+    if (!message) throw new HttpError(400, "Template is empty.");
+
+    await rateLimit(user.id, "email", recipients.length);
+    const { transporter, address } = await getUserMailer(user.id);
+    const text = htmlToPlainText(message);
+    const failed = [];
+
+    for (const to of recipients) {
+        try {
+            await transporter.sendMail({
+                from: { name: user.name || "MailMint", address },
+                to,
+                subject: String(subject || "No Subject").replace(/[\r\n]+/g, " "),
+                text,
+                html: message,
+            });
+        } catch (err) {
+            console.error(`sendEmail failed for ${to}:`, err.message);
+            failed.push({ to, error: err.message });
         }
-
-        // Check if env variables are loaded
-        const user = process.env.EMAIL_USER;
-        const pass = process.env.EMAIL_PASS;
-
-        if (!user || !pass) {
-            console.error("Missing EMAIL_USER or EMAIL_PASS in environment variables.");
-            return NextResponse.json({ success: false, error: "Missing email credentials" }, { status: 500 });
-        }
-
-        // Configure transporter
-        let transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: { user, pass },
-        });
-
-        let mailOptions = {
-            from: `"My App" <${user}>`, // Custom sender name
-            to: emails.join(","), // Send to multiple recipients
-            subject: subject || "No Subject",
-            text: "Your email client does not support HTML.",
-            html: message, // HTML email content
-        };
-
-        let info = await transporter.sendMail(mailOptions);
-
-        console.log("Email sent:", info.messageId);
-
-        return NextResponse.json({ success: true, info });
-    } catch (error) {
-        console.error("Email sending error:", error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
-}
+
+    if (failed.length === recipients.length) throw new HttpError(502, failed[0].error);
+    return NextResponse.json({ success: true, sent: recipients.length - failed.length, failed });
+});

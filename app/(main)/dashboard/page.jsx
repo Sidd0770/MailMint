@@ -1,27 +1,33 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { useUserDetail } from '@/app/provider';
-import {Header} from "@/components/custom/Header";
-import {Button} from "@/components/ui/button";
-import EmailTemplateList from "@/components/custom/EmailTemplateList";
+import React from "react";
 import Link from "next/link";
+import { Plus } from "lucide-react";
+import { useUserDetail } from "@/app/provider";
+import { Button } from "@/components/ui/button";
+import EmailTemplateList from "@/components/custom/EmailTemplateList";
 
 const Dashboard = () => {
-    const { userDetail, setUserDetail } = useUserDetail();
+    const { userDetail } = useUserDetail();
 
     return (
-        <div>
-            <div className={"p-10 md:px-28 lg:px-40 xl:px-56 mt-16"}>
-                <div className={'flex justify-between items-center'}>
-                    <h2 className={'font-bold text-3xl '}>Welcome, {userDetail?.name}</h2>
-                    <Link href={'/dashboard/create'}>
-                        <Button> + create new email template</Button>
-                    </Link>
+        <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 pb-24">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight">Email templates</h1>
+                    <p className="text-muted-foreground mt-1">
+                        {userDetail?.name ? `Welcome back, ${userDetail.name.split(" ")[0]}.` : "Design and send HTML emails."}
+                    </p>
                 </div>
-                <EmailTemplateList/>
+                <Link href="/dashboard/create">
+                    <Button className="gap-2">
+                        <Plus className="h-4 w-4" /> New template
+                    </Button>
+                </Link>
             </div>
-        </div>
+
+            <EmailTemplateList />
+        </main>
     );
 };
 

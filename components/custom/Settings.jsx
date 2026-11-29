@@ -29,7 +29,7 @@ export default function Settings() {
     //     console.log(SelectedElement?.layout?.[SelectedElement?.index]);
     //     setElement(SelectedElement?.layout?.[SelectedElement?.index]);
     // }, [SelectedElement]);
-
+    
     // major change
     useEffect(() => {
         const layout = SelectedElement?.layout?.[SelectedElement?.index];
