@@ -46,6 +46,8 @@ export const getMe = query({
                 geminiKeyHint: creds?.geminiKeyHint || null,
                 gmail: Boolean(creds?.gmailAddress && creds?.gmailAppPassword),
                 gmailAddress: creds?.gmailAddress || null,
+                rapidapi: Boolean(creds?.rapidApiKey),
+                rapidApiKeyHint: creds?.rapidApiKeyHint || null,
                 updatedAt: creds?.updatedAt || null,
             },
             resume: resume

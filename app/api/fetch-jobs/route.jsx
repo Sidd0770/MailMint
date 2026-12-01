@@ -4,6 +4,7 @@ import { rateLimit } from "@/lib/rateLimit";
 import { ATS_SOURCES } from "@/lib/jobs/ats";
 import { BOARD_SOURCES } from "@/lib/jobs/boards";
 import { matchesJobType, matchesLocation } from "@/lib/jobs/common";
+import { getRapidApiKey } from "@/lib/userCredentials";
 
 export const maxDuration = 30;
 
@@ -52,9 +53,10 @@ export const GET = withUser(async (req, user) => {
             datePosted: searchParams.get("datePosted") || "any",
             jobType: searchParams.get("jobType") || "",
             region: searchParams.get("region") === "india" ? "india" : "",
+            rapidApiKey: await getRapidApiKey(user.id).catch(() => null),
         };
 
-        const sources = [...ATS_SOURCES, ...BOARD_SOURCES].filter((s) => !s.enabled || s.enabled());
+        const sources = [...ATS_SOURCES, ...BOARD_SOURCES].filter((s) => !s.enabled || s.enabled(opts));
         const settled = await Promise.allSettled(sources.map((s) => withTimeout(s.fetch(opts), SOURCE_TIMEOUT_MS)));
 
         const seen = new Set();

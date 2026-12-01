@@ -34,17 +34,27 @@ export const setGmail = mutation({
     },
 });
 
+export const setRapidApi = mutation({
+    args: { ...userArgs, rapidApiKey: encrypted, rapidApiKeyHint: v.string() },
+    handler: async (ctx, { secret, userId, rapidApiKey, rapidApiKeyHint }) => {
+        assertServer(secret);
+        await upsert(ctx, userId, { rapidApiKey, rapidApiKeyHint });
+    },
+});
+
+const CLEAR_FIELDS = {
+    gemini: { geminiKey: undefined, geminiKeyHint: undefined },
+    gmail: { gmailAddress: undefined, gmailAppPassword: undefined },
+    rapidapi: { rapidApiKey: undefined, rapidApiKeyHint: undefined },
+};
+
 export const clear = mutation({
-    args: { ...userArgs, which: v.union(v.literal("gemini"), v.literal("gmail")) },
+    args: { ...userArgs, which: v.union(v.literal("gemini"), v.literal("gmail"), v.literal("rapidapi")) },
     handler: async (ctx, { secret, userId, which }) => {
         assertServer(secret);
         const row = await getRow(ctx, userId);
         if (!row) return;
-        const patch =
-            which === "gemini"
-                ? { geminiKey: undefined, geminiKeyHint: undefined }
-                : { gmailAddress: undefined, gmailAppPassword: undefined };
-        await ctx.db.patch(row._id, { ...patch, updatedAt: Date.now() });
+        await ctx.db.patch(row._id, { ...CLEAR_FIELDS[which], updatedAt: Date.now() });
     },
 });
 
@@ -58,6 +68,7 @@ export const getEncrypted = query({
             geminiKey: row?.geminiKey || null,
             gmailAddress: row?.gmailAddress || null,
             gmailAppPassword: row?.gmailAppPassword || null,
+            rapidApiKey: row?.rapidApiKey || null,
         };
     },
 });

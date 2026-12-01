@@ -27,6 +27,8 @@ export default defineSchema({
         geminiKeyHint: v.optional(v.string()), // "…a1b2" for display
         gmailAddress: v.optional(v.string()),
         gmailAppPassword: v.optional(encrypted),
+        rapidApiKey: v.optional(encrypted), // JSearch on RapidAPI (LinkedIn/Indeed/Glassdoor listings)
+        rapidApiKeyHint: v.optional(v.string()),
         updatedAt: v.number(),
     }).index("by_user", ["userId"]),
 

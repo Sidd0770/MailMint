@@ -47,8 +47,8 @@ export default function PrivacyPage() {
                 <Section title="2. Data you provide">
                     <ul className="list-disc pl-6 space-y-1">
                         <li>
-                            <strong>API credentials</strong> – your Gemini API key and Gmail App Password, used only to
-                            generate content and send emails on your behalf. They are encrypted at rest (AES-GCM) and are
+                            <strong>API credentials</strong> – your Gemini API key, Gmail App Password and (optionally) RapidAPI
+                            key, used only to generate content, search job listings and send emails on your behalf. They are encrypted at rest (AES-GCM) and are
                             never shown back in full.
                         </li>
                         <li>
@@ -81,6 +81,7 @@ export default function PrivacyPage() {
                         <li><strong>Convex</strong> – stores your account, templates, resume text and history</li>
                         <li><strong>Google Gemini</strong> – processes prompts, job descriptions and resume text to generate content</li>
                         <li><strong>Gmail SMTP</strong> – delivers the emails you choose to send</li>
+                        <li><strong>JSearch (RapidAPI)</strong> – if you add a key, receives your job search keywords and location</li>
                     </ul>
                 </Section>
 

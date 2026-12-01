@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { KeyRound, Mail, FileText, ShieldCheck, CheckCircle2, LoaderCircle, Trash2, ExternalLink, User, Upload } from "lucide-react";
+import { Briefcase, KeyRound, Mail, FileText, ShieldCheck, CheckCircle2, LoaderCircle, Trash2, ExternalLink, User, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ResumeUploader from "@/components/custom/ResumeUploader";
@@ -37,6 +37,7 @@ export default function SettingsPage() {
     const { me, loading, refresh } = useMe();
     const { setUserDetail } = useUserDetail();
     const [geminiKey, setGeminiKey] = useState("");
+    const [rapidKey, setRapidKey] = useState("");
     const [gmail, setGmail] = useState({ address: "", appPassword: "" });
     const [busy, setBusy] = useState(null); // "gemini" | "gmail" | "remove-…"
     const [legacyApps, setLegacyApps] = useState([]);
@@ -75,6 +76,14 @@ export default function SettingsPage() {
             "Gemini key verified and saved"
         );
         if (ok) setGeminiKey("");
+    };
+    const saveRapid = async () => {
+        const ok = await run(
+            "rapidapi",
+            () => apiFetch("/api/credentials", { method: "PUT", body: { type: "rapidapi", apiKey: rapidKey } }),
+            "JSearch key verified and saved"
+        );
+        if (ok) setRapidKey("");
     };
     const saveGmail = async () => {
         const ok = await run(
@@ -153,6 +162,38 @@ export default function SettingsPage() {
                 </div>
             </Section>
 
+            <Section
+                icon={Briefcase}
+                title="JSearch API key (optional)"
+                status={c.rapidapi ? <Connected text={`Saved ${c.rapidApiKeyHint || ""}`} /> : <NotSet />}
+            >
+                <p className="text-sm text-muted-foreground">
+                    Adds LinkedIn, Indeed, Glassdoor and other listings from Google Jobs to your job search. Open{" "}
+                    <a href="https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch" target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-0.5 underline underline-offset-2">
+                        JSearch on RapidAPI <ExternalLink className="h-3 w-3" />
+                    </a>
+                    , subscribe to the free Basic plan, then copy the <code>X-RapidAPI-Key</code> shown there. Requests count against your own RapidAPI quota.
+                </p>
+                <div className="flex gap-2 flex-col sm:flex-row">
+                    <Input
+                        type="password"
+                        autoComplete="off"
+                        placeholder={c.rapidapi ? "Paste a new key to replace the saved one" : "Your X-RapidAPI-Key"}
+                        value={rapidKey}
+                        onChange={(e) => setRapidKey(e.target.value)}
+                        aria-label="RapidAPI key"
+                    />
+                    <Button onClick={saveRapid} disabled={rapidKey.trim().length < 30 || busy === "rapidapi"}>
+                        {busy === "rapidapi" && <LoaderCircle className="h-4 w-4 animate-spin" />} Verify & save
+                    </Button>
+                    {c.rapidapi && (
+                        <Button variant="ghost" onClick={() => remove("rapidapi")} disabled={busy === "remove-rapidapi"} aria-label="Remove RapidAPI key">
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+            </Section>
+
             <Section icon={Mail} title="Gmail for sending" status={c.gmail ? <Connected text={c.gmailAddress} /> : <NotSet />}>
                 <p className="text-sm text-muted-foreground">
                     Outreach emails are sent from your own Gmail. Turn on 2-Step Verification, then create an{" "}
@@ -206,7 +247,7 @@ export default function SettingsPage() {
 
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                Your API key and App Password are encrypted with AES-256-GCM before they're stored, decrypted only on the server at the moment
+                Your API keys and App Password are encrypted with AES-256-GCM before they're stored, decrypted only on the server at the moment
                 they're used, and never sent back to your browser. Removing them deletes them immediately.
             </p>
         </main>

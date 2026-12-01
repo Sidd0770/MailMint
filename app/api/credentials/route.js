@@ -4,11 +4,12 @@ import { HttpError, withUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rateLimit";
 import { verifyGeminiKey } from "@/lib/gemini";
 import { isValidEmail } from "@/lib/email";
-import { clearCredential, saveGeminiKey, saveGmail } from "@/lib/userCredentials";
+import { verifyJSearchKey } from "@/lib/jobs/boards";
+import { clearCredential, saveGeminiKey, saveGmail, saveRapidApiKey } from "@/lib/userCredentials";
 
 export const maxDuration = 30;
 
-// PUT { type: "gemini", apiKey }  |  { type: "gmail", address, appPassword }
+// PUT { type: "gemini", apiKey }  |  { type: "gmail", address, appPassword }  |  { type: "rapidapi", apiKey }
 // Each credential is verified BEFORE it's stored, then encrypted with AES-256-GCM.
 export const PUT = withUser(async (req, user) => {
     await rateLimit(user.id, "settings");
@@ -40,13 +41,22 @@ export const PUT = withUser(async (req, user) => {
         return NextResponse.json({ success: true });
     }
 
+    if (body.type === "rapidapi") {
+        const apiKey = String(body.apiKey || "").trim();
+        if (!/^[A-Za-z0-9]{30,80}$/.test(apiKey)) throw new HttpError(400, "That doesn't look like a RapidAPI key.");
+        const check = await verifyJSearchKey(apiKey);
+        if (!check.ok) throw new HttpError(400, check.error);
+        await saveRapidApiKey(user.id, apiKey);
+        return NextResponse.json({ success: true, warning: check.warning });
+    }
+
     throw new HttpError(400, "Unknown credential type");
 });
 
-// DELETE ?type=gemini|gmail
+// DELETE ?type=gemini|gmail|rapidapi
 export const DELETE = withUser(async (req, user) => {
     const type = new URL(req.url).searchParams.get("type");
-    if (type !== "gemini" && type !== "gmail") throw new HttpError(400, "Unknown credential type");
+    if (!["gemini", "gmail", "rapidapi"].includes(type)) throw new HttpError(400, "Unknown credential type");
     await clearCredential(user.id, type);
     return NextResponse.json({ success: true });
 });

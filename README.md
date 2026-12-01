@@ -18,7 +18,7 @@ MailMint is a modern, AI-powered email template builder and management platform.
 - **Modern UI/UX**: Built with Next.js, Tailwind CSS, and a suite of custom React components.
 - **Accessible \& Performant**: Designed for speed, accessibility, and ease of use.
 
-- **Job Matcher**: Live roles from Greenhouse, Lever, Ashby, SmartRecruiters, Remotive and Arbeitnow (plus JSearch with a RapidAPI key), ranked against your resume by Gemini.
+- **Job Matcher**: Live roles from Greenhouse, Lever, Ashby, SmartRecruiters, Remotive and Arbeitnow (plus LinkedIn/Indeed/Glassdoor via JSearch when a user adds their own RapidAPI key in Settings), ranked against your resume by Gemini.
 - **Outreach**: AI-personalised emails per recruiter from a job description, or one boilerplate intro sent to many, paced minutes apart with your resume attached.
 - **Application Tracker**: Every sent email and every "Mark applied" job is logged to your account; manage status and export to CSV/Excel.
 - **Multi-user**: Google sign-in; each user brings their own Gemini key and Gmail App Password, stored encrypted and reused on every sign-in.
