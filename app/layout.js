@@ -11,7 +11,6 @@ export const metadata = {
     },
     description: "Find jobs that match your resume, send personalised outreach, track applications and design email templates with AI.",
     robots: { index: false, follow: false }, // personal deployment, keep it out of search engines
-    icons: { icon: "/favicon.ico" },
 };
 
 export const viewport = {
