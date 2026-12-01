@@ -4,7 +4,7 @@ import { getToken } from "next-auth/jwt";
 // Sign-in gate. Everything except the landing page, the sign-in page and the
 // NextAuth endpoints needs a valid session cookie. (API routes ALSO verify the
 // session themselves via withUser(); this is the first line of defence.)
-const PUBLIC_PATHS = [/^\/$/, /^\/signin\/?$/, /^\/api\/auth(\/|$)/, /^\/privacy\/?$/];
+const PUBLIC_PATHS = [/^\/$/, /^\/signin\/?$/, /^\/api\/auth(\/|$)/, /^\/privacy\/?$/, /^\/terms\/?$/];
 
 export async function middleware(req) {
     const { pathname, search } = req.nextUrl;
