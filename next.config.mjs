@@ -5,8 +5,8 @@ const nextConfig = {
         // would turn the deployment into an open image proxy.
         remotePatterns: [{ protocol: "https", hostname: "lh3.googleusercontent.com" }],
     },
-    // pdf-parse must run as a regular Node module, not be bundled.
-    serverExternalPackages: ["pdf-parse"],
+    // pdf-parse (pdf.js) and its native canvas polyfill must run as regular Node modules, not be bundled.
+    serverExternalPackages: ["pdf-parse", "pdfjs-dist", "@napi-rs/canvas"],
     poweredByHeader: false,
     async headers() {
         return [
