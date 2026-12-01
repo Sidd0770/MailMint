@@ -34,6 +34,12 @@ import { apiFetch } from "@/lib/api";
 
 const PAGE_SIZE = 20;
 
+// Posting time in ms; jobs with no usable date sort after dated ones.
+const postedTime = (j) => {
+    const t = j.postedAt ? new Date(j.postedAt).getTime() : NaN;
+    return Number.isFinite(t) ? t : 0;
+};
+
 // ── Per-resume score cache (localStorage) ──────────────────────────────────
 const SCORE_CACHE_KEY = "mailmint_job_scores_v1";
 const SCORE_CACHE_MAX = 1500;
@@ -133,6 +139,7 @@ export default function JobsPage() {
     const [sourceStats, setSourceStats] = useState([]); // [{ name, count, error? }]
     const [sourceFilter, setSourceFilter] = useState(null);
     const [scoreFilter, setScoreFilter] = useState(0);
+    const [sortBy, setSortBy] = useState("recent"); // recent | match
 
     // Loading states
     const [fetchingJobs, setFetchingJobs] = useState(false);
@@ -154,9 +161,15 @@ export default function JobsPage() {
     );
 
     // Before scores exist, show everything; the chosen threshold applies once ranking finishes.
-    const filteredJobs = visibleJobs.filter(
-        (j) => (!matched || (j.score ?? 0) >= scoreFilter) && (!sourceFilter || j.sourceGroup === sourceFilter)
-    );
+    const filteredJobs = useMemo(() => {
+        const list = visibleJobs.filter(
+            (j) => (!matched || (j.score ?? 0) >= scoreFilter) && (!sourceFilter || j.sourceGroup === sourceFilter)
+        );
+        const byNewest = (a, b) => postedTime(b) - postedTime(a);
+        return list.sort(
+            sortBy === "match" && matched ? (a, b) => (b.score ?? -1) - (a.score ?? -1) || byNewest(a, b) : byNewest
+        );
+    }, [visibleJobs, matched, scoreFilter, sourceFilter, sortBy]);
     const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
     const pagedJobs = filteredJobs.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -164,7 +177,7 @@ export default function JobsPage() {
     // Back to page 1 whenever the result set changes.
     useEffect(() => {
         setPage(1);
-    }, [jobs, scoreFilter, sourceFilter, showApplied]);
+    }, [jobs, scoreFilter, sourceFilter, showApplied, sortBy]);
 
     const goToPage = (p) => {
         setPage(p);
@@ -240,7 +253,7 @@ export default function JobsPage() {
         const applyScores = (scored) => {
             const byId = new Map(scored.map((j) => [j.id, j]));
             setJobs((prev) =>
-                [...prev.map((j) => byId.get(j.id) || j)].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
+                prev.map((j) => byId.get(j.id) || j)
             );
             setMatched(true);
         };
@@ -599,6 +612,19 @@ export default function JobsPage() {
                             )}
 
                             <div className="flex items-center gap-2">
+                                {/* Sort: newest first by default; best match once AI scores exist */}
+                                <select
+                                    value={sortBy}
+                                    onChange={(e) => setSortBy(e.target.value)}
+                                    aria-label="Sort jobs"
+                                    className="text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1.5"
+                                >
+                                    <option value="recent">Most recent</option>
+                                    <option value="match" disabled={!matched}>
+                                        Best match{matched ? "" : " (run AI Match)"}
+                                    </option>
+                                </select>
+
                                 {/* Score filter — always visible; disabled only until scores exist */}
                                 {(matched || matchingJobs) && (
                                     <select

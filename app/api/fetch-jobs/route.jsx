@@ -33,6 +33,14 @@ function applyFilters(jobs, { jobType, location, region, datePosted }) {
     });
 }
 
+// Newest first; jobs without a usable date go last. Array.sort is stable, so
+// jobs with equal dates keep their round-robin order across sources.
+const postedTime = (j) => {
+    const t = j.postedAt ? new Date(j.postedAt).getTime() : NaN;
+    return Number.isFinite(t) ? t : 0;
+};
+const byNewest = (a, b) => postedTime(b) - postedTime(a);
+
 // Round-robin across sources so one big source can't crowd out the rest.
 function interleave(groups) {
     const out = [];
@@ -84,7 +92,7 @@ export const GET = withUser(async (req, user) => {
             groups.push(kept);
         });
 
-        const jobs = interleave(groups).slice(0, MAX_RESULTS);
+        const jobs = interleave(groups).sort(byNewest).slice(0, MAX_RESULTS);
         const active = report.filter((s) => s.count > 0).map((s) => s.name);
 
         return NextResponse.json({
