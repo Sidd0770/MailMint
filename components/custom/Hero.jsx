@@ -1,7 +1,6 @@
 "use client";
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Briefcase, Rocket, FileSpreadsheet, LayoutTemplate, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SignInButton } from "@/components/custom/SignInButton";
@@ -94,15 +93,6 @@ function Hero() {
                 ))}
             </section>
 
-            <section className="mt-16">
-                <Image
-                    src="/landing.png"
-                    alt="MailMint template editor"
-                    width={1200}
-                    height={800}
-                    className="rounded-2xl border shadow-sm w-full h-auto"
-                />
-            </section>
         </main>
     );
 }
