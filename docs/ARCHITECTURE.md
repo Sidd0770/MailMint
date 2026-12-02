@@ -195,7 +195,8 @@ Feeds are cached in server memory for 5 to 30 minutes, so repeated searches by m
 | Backend-for-frontend / server-only DB access | `lib/convexServer.js` + `convex/lib/server.js` (`assertServer`) |
 | Envelope-style secret encryption (AES-256-GCM, versioned) | `convex/lib/crypto.js`, `lib/userCredentials.js` |
 | Multi-tenancy (`userId` on every row, ownership checks) | `convex/*.js` (`getOwned`, `findOwned`) |
-| Token-bucket rate limiting | `convex/rateLimit.js`, `lib/rateLimit.js` |
+| Token-bucket rate limiting | `lib/rateLimit.js` (Redis Lua script), `convex/rateLimit.js` (fallback) |
+| Shared job-search cache | `lib/jobs/cache.js`, `lib/redis.js` |
 | Job queue + scheduled workers | `convex/campaigns.js`, `convex/emailSender.js` |
 | Idempotency (claim before send) | `campaigns.claimJob` |
 | Retry with exponential backoff, permanent-vs-transient errors | `campaigns.markFailed`, `isTransientSmtpError` |

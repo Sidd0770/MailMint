@@ -1,0 +1,100 @@
+name: CI/CD
+
+# Docs-only changes don't need a run.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "public/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "public/**"]
+
+# One run per branch/PR; a newer push cancels the older run (never on main,
+# so a deploy is never cut off halfway).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      # Real Redis plus an Upstash-compatible REST proxy, so the rate-limiter
+      # Lua script is tested against the same client the app uses.
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis-http:
+        image: hiett/serverless-redis-http:latest
+        env:
+          SRH_MODE: env
+          SRH_TOKEN: ci_token
+          SRH_CONNECTION_STRING: redis://redis:6379
+        ports:
+          - 8079:80
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+        env:
+          UPSTASH_REDIS_REST_URL: http://localhost:8079
+          UPSTASH_REDIS_REST_TOKEN: ci_token
+
+      - name: Build
+        run: npm run build
+        env:
+          # Placeholders: the build only needs these to exist, nothing is called.
+          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_SECRET: ci-placeholder-secret
+          CONVEX_URL: https://placeholder.convex.cloud
+          NEXT_PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
+          NEXT_TELEMETRY_DISABLED: 1
+
+  deploy-convex:
+    name: Deploy Convex backend
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Deploy functions and schema
+        if: env.CONVEX_DEPLOY_KEY != ''
+        run: npx convex deploy --yes
+
+      - name: Skip (no deploy key)
+        if: env.CONVEX_DEPLOY_KEY == ''
+        run: echo "::warning::CONVEX_DEPLOY_KEY secret is not set, so the Convex deploy was skipped."

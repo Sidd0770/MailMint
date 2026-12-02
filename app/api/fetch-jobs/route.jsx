@@ -5,6 +5,7 @@ import { ATS_SOURCES } from "@/lib/jobs/ats";
 import { BOARD_SOURCES } from "@/lib/jobs/boards";
 import { matchesJobType, matchesLocation } from "@/lib/jobs/common";
 import { getRapidApiKey } from "@/lib/userCredentials";
+import { fetchAllCached } from "@/lib/jobs/cache";
 
 export const maxDuration = 30;
 
@@ -65,12 +66,13 @@ export const GET = withUser(async (req, user) => {
         };
 
         const sources = [...ATS_SOURCES, ...BOARD_SOURCES].filter((s) => !s.enabled || s.enabled(opts));
-        const settled = await Promise.allSettled(sources.map((s) => withTimeout(s.fetch(opts), SOURCE_TIMEOUT_MS)));
+        const settled = await fetchAllCached(sources, opts, (s) => withTimeout(s.fetch(opts), SOURCE_TIMEOUT_MS));
 
         const seen = new Set();
         const report = [];
         const groups = [];
         let unfilteredTotal = 0;
+        let cacheHits = 0;
 
         settled.forEach((r, i) => {
             const name = sources[i].name;
@@ -79,8 +81,10 @@ export const GET = withUser(async (req, user) => {
                 report.push({ name, count: 0, error: r.reason?.message || "failed" });
                 return;
             }
+            const { jobs: fetched, cached } = r.value;
+            if (cached) cacheHits++;
             // Deduplicate across sources by company + title.
-            const unique = r.value.filter((j) => {
+            const unique = fetched.filter((j) => {
                 const key = `${(j.company || "").toLowerCase().replace(/\s*\(yc.*\)$/, "").trim()}|${(j.title || "").toLowerCase().trim()}`;
                 if (seen.has(key)) return false;
                 seen.add(key);
@@ -103,6 +107,7 @@ export const GET = withUser(async (req, user) => {
             sources: report,
             source: active.join(", ") || "no sources returned matches",
             query: opts.query,
+            cacheHits,
         });
     } catch (error) {
         console.error("Fetch jobs error:", error);

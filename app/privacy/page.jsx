@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export const metadata = {
     title: "Privacy Policy",
     description: "How MailMint collects, uses and protects your data.",
@@ -150,7 +152,7 @@ export default function PrivacyPage() {
                 </Section>
 
                 <footer className="pt-4 border-t text-sm">
-                    <a href="/" className="text-primary underline">← Back to MailMint</a>
+                    <Link href="/" className="text-primary underline">← Back to MailMint</Link>
                 </footer>
             </article>
         </main>

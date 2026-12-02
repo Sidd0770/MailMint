@@ -35,7 +35,7 @@ export default function SignInCard() {
             <ul className="mt-8 space-y-3 text-sm text-muted-foreground">
                 <li className="flex gap-2.5">
                     <KeyRound className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
-                    You add your own Gemini API key once; it's encrypted and reused on every sign-in.
+                    You add your own Gemini API key once; it’s encrypted and reused on every sign-in.
                 </li>
                 <li className="flex gap-2.5">
                     <Mail className="h-4 w-4 mt-0.5 shrink-0 text-primary" />

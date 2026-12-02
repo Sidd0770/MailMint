@@ -122,7 +122,7 @@ export default function SettingsPage() {
         <main className="mx-auto max-w-3xl px-4 sm:px-6 pt-10 pb-24 space-y-6">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-                <p className="text-muted-foreground mt-1">Set these up once. They're saved to your Google account and reused every time you sign in.</p>
+                <p className="text-muted-foreground mt-1">Set these up once. They’re saved to your Google account and reused every time you sign in.</p>
             </div>
 
             <Section icon={User} title="Account" status={<Connected text="Signed in with Google" />}>
@@ -200,7 +200,7 @@ export default function SettingsPage() {
                     <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-0.5 underline underline-offset-2">
                         App Password <ExternalLink className="h-3 w-3" />
                     </a>{" "}
-                    (16 letters). Your normal Gmail password won't work and is never needed.
+                    (16 letters). Your normal Gmail password won’t work and is never needed.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                     <Input
@@ -247,8 +247,8 @@ export default function SettingsPage() {
 
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                Your API keys and App Password are encrypted with AES-256-GCM before they're stored, decrypted only on the server at the moment
-                they're used, and never sent back to your browser. Removing them deletes them immediately.
+                Your API keys and App Password are encrypted with AES-256-GCM before they’re stored, decrypted only on the server at the moment
+                they’re used, and never sent back to your browser. Removing them deletes them immediately.
             </p>
         </main>
     );

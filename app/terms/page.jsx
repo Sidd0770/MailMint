@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export const metadata = {
     title: "Terms of Service",
     description: "The terms that govern your use of MailMint.",
@@ -145,7 +147,7 @@ export default function TermsPage() {
                 </Section>
 
                 <footer className="pt-4 border-t text-sm">
-                    <a href="/" className="text-primary underline">← Back to MailMint</a>
+                    <Link href="/" className="text-primary underline">← Back to MailMint</Link>
                 </footer>
             </article>
         </main>

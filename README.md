@@ -63,10 +63,12 @@ For the full system design, request flows and security model, see [docs/ARCHITEC
 | Styling | Tailwind CSS, Radix UI primitives, Lucide icons |
 | Authentication | NextAuth.js with Google OAuth 2.0 |
 | Database and storage | [Convex](https://convex.dev/) – tables, file storage, scheduler and cron jobs |
+| Cache and rate limiting | Redis ([Upstash](https://upstash.com/), serverless) – atomic Lua token buckets and a shared job-search cache; optional, falls back to Convex |
 | AI | Google Gemini via `@google/generative-ai` (model configurable through `GEMINI_MODEL`) |
 | Email delivery | Nodemailer over Gmail SMTP, using each user's App Password |
 | Resume parsing | `pdf-parse` |
 | Hosting | Vercel (application) and Convex (backend) |
+| CI/CD | GitHub Actions (lint, Vitest unit + Redis integration tests, build, Convex deploy), Dependabot |
 
 ---
 
@@ -84,7 +86,8 @@ Browser ──(session cookie)──> Next.js middleware ──> API routes (wit
 
 - The browser never sends a user ID that the server trusts; identity comes only from the verified session.
 - Every Convex function requires `CONVEX_SERVER_SECRET` and checks that the requested record belongs to the calling user.
-- Per-user rate limits (token buckets stored in Convex) apply to AI calls, sends and job searches.
+- Per-user rate limits (token buckets in Redis, or in Convex when Redis isn't configured) apply to AI calls, sends and job searches.
+- Job search results are cached in Redis for 10 minutes (one key per search, at most two Redis commands) and shared between users, so repeat searches skip the external APIs. Boards queried with a user's own key (JSearch) are never cached.
 
 ---
 
@@ -137,6 +140,7 @@ npm install
 | `npm run build` | Create a production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the Vitest suite (Redis integration tests run only when Redis env vars are set) |
 | `npm run convex:dev` | Run the Convex development deployment and push functions |
 | `npm run convex:sync-env` | Copy shared secrets to Convex (append `-- --prod` for production) |
 | `npm run convex:deploy` | Deploy Convex functions to production |
@@ -159,7 +163,8 @@ All variables are documented in [`.env.example`](./.env.example), including comm
 | `CREDENTIALS_ENCRYPTION_KEY` | Yes | 32-byte base64 key for encrypting user credentials |
 | `ALLOWED_EMAILS` | No | Comma-separated invite list; empty allows any verified Google account |
 | `GEMINI_MODEL` | No | Override the default Gemini model |
-| `CONVEX_DEPLOY_KEY` | No | Allows Convex to deploy during the Vercel build |
+| `CONVEX_DEPLOY_KEY` | No | Production deploy key; add it as a GitHub Actions secret so CI deploys Convex |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | No | Upstash Redis REST credentials (added automatically by the Vercel Marketplace integration). `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work. Without them, rate limits use Convex and job search is not cached |
 | `*_COMPANIES` | No | Company lists for Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Recruitee |
 
 > **Important:** back up `CREDENTIALS_ENCRYPTION_KEY`. If it is changed or lost, every stored Gemini key and App Password becomes unreadable and users must re-enter them.
@@ -175,7 +180,28 @@ MailMint is designed to run on Vercel with a Convex backend.
 1. **Google OAuth** – add `https://<your-domain>/api/auth/callback/google` as an authorised redirect URI. Publish the OAuth consent screen (or add test users) so others can sign in.
 2. **Convex** – deploy functions with `npx convex deploy`, then run `npm run convex:sync-env -- --prod`.
 3. **Vercel** – import the repository and add every variable from `.env.example`, setting `NEXTAUTH_URL` to your domain and `CONVEX_URL` to the production Convex URL.
-4. **Optional** – set the Vercel build command to `npx convex deploy --cmd "npm run build"` and provide `CONVEX_DEPLOY_KEY` so the backend and frontend deploy together.
+4. **Redis (optional, recommended)** – in Vercel open **Storage → Create Database → Upstash for Redis**, choose the **Free** plan, and connect it to the project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` to every environment; no server to run. For local development, run `vercel env pull .env.local` or paste the two values into `.env.local`.
+5. **CI/CD** – the GitHub Actions workflow in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs on every pull request and push:
+   - **check:** `npm ci`, ESLint, Vitest (including the rate limiter's Lua script against a real Redis service container), and `next build`.
+   - **deploy-convex:** on pushes to `main` that pass the checks, runs `npx convex deploy`. Create a production deploy key in the Convex dashboard (**Settings → Deploy keys**) and save it as the `CONVEX_DEPLOY_KEY` repository secret (**GitHub → Settings → Secrets and variables → Actions**).
+
+   Vercel builds the frontend from Git as before; keep its build command as `npm run build` so Convex is deployed once, by CI. Protect `main` with a branch rule that requires the **Lint, test and build** check, so nothing reaches production without passing it.
+
+### Running it for free
+
+Every service in the stack has a free plan that covers a personal project. Nothing below needs a payment method, and none of them start charging on their own:
+
+| Service | Plan | Limits that matter | What happens at the limit |
+|---|---|---|---|
+| Vercel | Hobby | Non-commercial use; generous function and bandwidth quotas | Paused until the next cycle, no charge |
+| Convex | Free | Function calls, storage and bandwidth quotas | Paused or throttled, no charge |
+| Upstash Redis | **Free** (pick it explicitly, not Pay as You Go) | 500K commands/month, 250 MB | Commands are rejected; the app falls back to Convex for rate limits and fetches jobs directly |
+| GitHub Actions | Public repository | Unlimited minutes on standard runners | — |
+| Dependabot | — | Free | — |
+
+The app is built to stay well inside these limits: each rate-limit check is one Redis command (a single Lua script), each job search uses at most two, cached results expire after 10 minutes, and payloads over 1 MB are never stored. Roughly, 500K commands covers ~150K rate-limited requests or job searches a month.
+
+Two things would add cost, so avoid them: upgrading the Upstash database to Pay as You Go or a fixed plan, and making the GitHub repository private (private repositories get 2,000 free Actions minutes a month, and GitHub's default $0 spending limit stops runs after that rather than billing).
 
 ---
 
@@ -206,7 +232,7 @@ MailMint/
 │   ├── jobs/                    # Job board integrations
 │   ├── auth.js, api.js          # Session handling and withUser() wrapper
 │   ├── gemini.js, email.js, pdf.js
-│   └── rateLimit.js, userCredentials.js
+│   └── rateLimit.js, redis.js, userCredentials.js
 ├── docs/ARCHITECTURE.md
 ├── scripts/sync-convex-env.mjs
 └── middleware.js                # Sign-in gate
