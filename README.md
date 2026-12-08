@@ -165,7 +165,7 @@ All variables are documented in [`.env.example`](./.env.example), including comm
 | `GEMINI_MODEL` | No | Override the default Gemini model |
 | `CONVEX_DEPLOY_KEY` | No | Production deploy key; add it as a GitHub Actions secret so CI deploys Convex |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | No | Upstash Redis REST credentials (added automatically by the Vercel Marketplace integration). `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work. Without them, rate limits use Convex and job search is not cached |
-| `GOOGLE_SERVICE_ACCOUNT_EMAIL` / `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | No | Service account for the **My Sheet** page (Google Sheets sync). See below |
+| `GOOGLE_SHEETS_SERVICE_ACCOUNT_EMAIL` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_PRIVATE_KEY` | No | Service account for the **My Sheet** page (Google Sheets sync). See below |
 | `*_COMPANIES` | No | Company lists for Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Recruitee |
 
 > **Important:** back up `CREDENTIALS_ENCRYPTION_KEY`. If it is changed or lost, every stored Gemini key and App Password becomes unreadable and users must re-enter them.
@@ -177,7 +177,7 @@ No shared Gemini, Gmail or RapidAPI keys are needed; each user supplies their ow
 The **My Sheet** page lists the rows of a job-tracker sheet's *Job Openings* and *Hackathons…* tabs. **Mark applied** writes `Applied` into that row's *Status* column, appends it to the *Applied* tab, and adds it to the Applications tracker. Later status changes in the tracker (Interviewing, Offer, Rejected) are written back too.
 
 1. In Google Cloud, create a project (or reuse the OAuth one), enable the **Google Sheets API**, and create a **service account**. Under *Keys*, add a JSON key.
-2. Put `client_email` in `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `private_key` (one line, keep the `\n`) in `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`. Never commit the JSON file.
+2. Put `client_email` in `GOOGLE_SHEETS_SERVICE_ACCOUNT_EMAIL` and `private_key` (one line, keep the `\n`) in `GOOGLE_SHEETS_SERVICE_ACCOUNT_PRIVATE_KEY`. Never commit the JSON file.
 3. Share your sheet with the service account email as an **Editor**, then paste the sheet link in **Settings → Job tracker Google Sheet**.
 
 ---

@@ -219,8 +219,8 @@ export default function SettingsPage() {
                 </p>
                 {sheetCfg && !sheetCfg.configured ? (
                     <p className="text-sm text-amber-700 dark:text-amber-400">
-                        The server isn&apos;t set up for Google Sheets yet: add <code>GOOGLE_SERVICE_ACCOUNT_EMAIL</code> and{" "}
-                        <code>GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY</code> to the environment (see README).
+                        The server isn&apos;t set up for Google Sheets yet: add <code>GOOGLE_SHEETS_SERVICE_ACCOUNT_EMAIL</code> and{" "}
+                        <code>GOOGLE_SHEETS_SERVICE_ACCOUNT_PRIVATE_KEY</code> to the environment (see README).
                     </p>
                 ) : (
                     sheetCfg?.serviceAccount && (
