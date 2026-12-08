@@ -42,14 +42,23 @@ export const setRapidApi = mutation({
     },
 });
 
+export const setSheet = mutation({
+    args: { ...userArgs, sheetId: v.string(), sheetTitle: v.string() },
+    handler: async (ctx, { secret, userId, sheetId, sheetTitle }) => {
+        assertServer(secret);
+        await upsert(ctx, userId, { sheetId, sheetTitle });
+    },
+});
+
 const CLEAR_FIELDS = {
     gemini: { geminiKey: undefined, geminiKeyHint: undefined },
     gmail: { gmailAddress: undefined, gmailAppPassword: undefined },
     rapidapi: { rapidApiKey: undefined, rapidApiKeyHint: undefined },
+    sheet: { sheetId: undefined, sheetTitle: undefined },
 };
 
 export const clear = mutation({
-    args: { ...userArgs, which: v.union(v.literal("gemini"), v.literal("gmail"), v.literal("rapidapi")) },
+    args: { ...userArgs, which: v.union(v.literal("gemini"), v.literal("gmail"), v.literal("rapidapi"), v.literal("sheet")) },
     handler: async (ctx, { secret, userId, which }) => {
         assertServer(secret);
         const row = await getRow(ctx, userId);
@@ -69,6 +78,7 @@ export const getEncrypted = query({
             gmailAddress: row?.gmailAddress || null,
             gmailAppPassword: row?.gmailAppPassword || null,
             rapidApiKey: row?.rapidApiKey || null,
+            sheetId: row?.sheetId || null,
         };
     },
 });

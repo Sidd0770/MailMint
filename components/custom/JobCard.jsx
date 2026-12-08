@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, Building2, MapPin, Clock, Zap, Briefcase, BookmarkPlus, Check } from "lucide-react";
 import { addApplication } from "@/lib/applications";
@@ -41,12 +41,22 @@ function formatDate(dateStr) {
     }
 }
 
-export default function JobCard({ job, showScore = true, applied = false, onApplied }) {
+// `onMarkApplied(job)` replaces the default "add to tracker" action (used by the
+// My Sheet page, which also writes the status back to Google Sheets).
+export default function JobCard({ job, showScore = true, applied = false, onApplied, onMarkApplied }) {
     const posted = formatDate(job.postedAt);
     const [tracked, setTracked] = useState(applied);
+    useEffect(() => {
+        if (applied) setTracked(true);
+    }, [applied]);
 
     const handleTrack = () => {
         if (tracked) return;
+        if (onMarkApplied) {
+            setTracked(true);
+            Promise.resolve(onMarkApplied(job)).catch(() => setTracked(false));
+            return;
+        }
         addApplication({
             jobId: job.id,
             company: job.company,

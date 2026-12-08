@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sun, Moon, Rocket, Briefcase, FileSpreadsheet, LayoutTemplate, LogOut, Settings } from "lucide-react";
+import { Sun, Moon, Rocket, Briefcase, FileSpreadsheet, LayoutTemplate, LogOut, Settings, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SignInButton } from "@/components/custom/SignInButton";
 import { useUserDetail, useTheme } from "@/app/provider";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
     { href: "/jobs", label: "Jobs", icon: Briefcase },
+    { href: "/sheet", label: "My Sheet", icon: Sheet },
     { href: "/outreach", label: "Outreach", icon: Rocket },
     { href: "/applications", label: "Applications", icon: FileSpreadsheet },
     { href: "/dashboard", label: "Templates", icon: LayoutTemplate },

@@ -5,7 +5,9 @@ import { rateLimit } from "@/lib/rateLimit";
 import { verifyGeminiKey } from "@/lib/gemini";
 import { isValidEmail } from "@/lib/email";
 import { verifyJSearchKey } from "@/lib/jobs/boards";
-import { clearCredential, saveGeminiKey, saveGmail, saveRapidApiKey } from "@/lib/userCredentials";
+import { clearCredential, saveGeminiKey, saveGmail, saveRapidApiKey, saveSheet } from "@/lib/userCredentials";
+import { parseSheetId } from "@/lib/sheets/parse";
+import { sheetInfo } from "@/lib/sheets/client";
 
 export const maxDuration = 30;
 
@@ -50,13 +52,21 @@ export const PUT = withUser(async (req, user) => {
         return NextResponse.json({ success: true, warning: check.warning });
     }
 
+    if (body.type === "sheet") {
+        const sheetId = parseSheetId(body.url);
+        if (!sheetId) throw new HttpError(400, "Paste the full Google Sheets link (…/spreadsheets/d/…/edit).");
+        const info = await sheetInfo(sheetId); // throws SHEET_NO_ACCESS if it isn't shared with us
+        await saveSheet(user.id, sheetId, info.title.slice(0, 200));
+        return NextResponse.json({ success: true, title: info.title });
+    }
+
     throw new HttpError(400, "Unknown credential type");
 });
 
-// DELETE ?type=gemini|gmail|rapidapi
+// DELETE ?type=gemini|gmail|rapidapi|sheet
 export const DELETE = withUser(async (req, user) => {
     const type = new URL(req.url).searchParams.get("type");
-    if (!["gemini", "gmail", "rapidapi"].includes(type)) throw new HttpError(400, "Unknown credential type");
+    if (!["gemini", "gmail", "rapidapi", "sheet"].includes(type)) throw new HttpError(400, "Unknown credential type");
     await clearCredential(user.id, type);
     return NextResponse.json({ success: true });
 });

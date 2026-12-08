@@ -29,6 +29,8 @@ export default defineSchema({
         gmailAppPassword: v.optional(encrypted),
         rapidApiKey: v.optional(encrypted), // JSearch on RapidAPI (LinkedIn/Indeed/Glassdoor listings)
         rapidApiKeyHint: v.optional(v.string()),
+        sheetId: v.optional(v.string()), // ReachOut Google Sheet id (not secret; access is via the service account)
+        sheetTitle: v.optional(v.string()),
         updatedAt: v.number(),
     }).index("by_user", ["userId"]),
 

@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { Briefcase, KeyRound, Mail, FileText, ShieldCheck, CheckCircle2, LoaderCircle, Trash2, ExternalLink, User, Upload } from "lucide-react";
+import { Briefcase, KeyRound, Mail, FileText, ShieldCheck, CheckCircle2, LoaderCircle, Trash2, ExternalLink, User, Upload, FileSpreadsheet, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ResumeUploader from "@/components/custom/ResumeUploader";
@@ -41,6 +41,12 @@ export default function SettingsPage() {
     const [gmail, setGmail] = useState({ address: "", appPassword: "" });
     const [busy, setBusy] = useState(null); // "gemini" | "gmail" | "remove-…"
     const [legacyApps, setLegacyApps] = useState([]);
+    const [sheetUrl, setSheetUrl] = useState("");
+    const [sheetCfg, setSheetCfg] = useState(null); // { configured, serviceAccount }
+
+    useEffect(() => {
+        apiFetch("/api/sheet/config").then(setSheetCfg).catch(() => setSheetCfg({ configured: false }));
+    }, []);
 
     useEffect(() => {
         if (me?.email && !gmail.address) setGmail((g) => ({ ...g, address: me.credentials?.gmailAddress || me.email }));
@@ -92,6 +98,14 @@ export default function SettingsPage() {
             "Gmail connected"
         );
         if (ok) setGmail((g) => ({ ...g, appPassword: "" }));
+    };
+    const saveSheetLink = async () => {
+        const ok = await run(
+            "sheet",
+            () => apiFetch("/api/credentials", { method: "PUT", body: { type: "sheet", url: sheetUrl } }),
+            "Sheet connected"
+        );
+        if (ok) setSheetUrl("");
     };
     const remove = (type) =>
         run(`remove-${type}`, () => apiFetch(`/api/credentials?type=${type}`, { method: "DELETE" }), "Removed");
@@ -188,6 +202,55 @@ export default function SettingsPage() {
                     </Button>
                     {c.rapidapi && (
                         <Button variant="ghost" onClick={() => remove("rapidapi")} disabled={busy === "remove-rapidapi"} aria-label="Remove RapidAPI key">
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+            </Section>
+
+            <Section
+                icon={FileSpreadsheet}
+                title="Job tracker Google Sheet (optional)"
+                status={c.sheet ? <Connected text={c.sheetTitle || "Connected"} /> : <NotSet />}
+            >
+                <p className="text-sm text-muted-foreground">
+                    Shows the rows of your <em>Job Openings</em> and <em>Hackathons</em> tabs on the My Sheet page. When you mark one as applied,
+                    MailMint writes “Applied” in its Status column and adds it to your <em>Applied</em> tab.
+                </p>
+                {sheetCfg && !sheetCfg.configured ? (
+                    <p className="text-sm text-amber-700 dark:text-amber-400">
+                        The server isn&apos;t set up for Google Sheets yet: add <code>GOOGLE_SERVICE_ACCOUNT_EMAIL</code> and{" "}
+                        <code>GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY</code> to the environment (see README).
+                    </p>
+                ) : (
+                    sheetCfg?.serviceAccount && (
+                        <p className="text-sm">
+                            1. In your sheet, click <strong>Share</strong> and add this email as an <strong>Editor</strong>:{" "}
+                            <button
+                                type="button"
+                                className="inline-flex items-center gap-1 font-mono text-xs rounded bg-muted px-1.5 py-0.5 hover:bg-muted/70"
+                                onClick={() => navigator.clipboard?.writeText(sheetCfg.serviceAccount).then(() => notify("Copied", "success"))}
+                                title="Copy"
+                            >
+                                {sheetCfg.serviceAccount} <Copy className="h-3 w-3" />
+                            </button>
+                            <br />
+                            2. Paste the sheet link below.
+                        </p>
+                    )
+                )}
+                <div className="flex gap-2 flex-col sm:flex-row">
+                    <Input
+                        placeholder={c.sheet ? "Paste a different sheet link to replace it" : "https://docs.google.com/spreadsheets/d/…/edit"}
+                        value={sheetUrl}
+                        onChange={(e) => setSheetUrl(e.target.value)}
+                        aria-label="Google Sheet link"
+                    />
+                    <Button onClick={saveSheetLink} disabled={sheetUrl.trim().length < 20 || busy === "sheet" || sheetCfg?.configured === false}>
+                        {busy === "sheet" && <LoaderCircle className="h-4 w-4 animate-spin" />} Verify & save
+                    </Button>
+                    {c.sheet && (
+                        <Button variant="ghost" onClick={() => remove("sheet")} disabled={busy === "remove-sheet"} aria-label="Disconnect sheet">
                             <Trash2 className="h-4 w-4" />
                         </Button>
                     )}

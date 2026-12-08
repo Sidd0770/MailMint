@@ -48,6 +48,9 @@ export const getMe = query({
                 gmailAddress: creds?.gmailAddress || null,
                 rapidapi: Boolean(creds?.rapidApiKey),
                 rapidApiKeyHint: creds?.rapidApiKeyHint || null,
+                sheet: Boolean(creds?.sheetId),
+                sheetId: creds?.sheetId || null,
+                sheetTitle: creds?.sheetTitle || null,
                 updatedAt: creds?.updatedAt || null,
             },
             resume: resume
